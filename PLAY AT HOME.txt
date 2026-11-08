@@ -1,0 +1,95 @@
+HEGEMONY — playing on your own Mac
+==================================
+
+THE APP (the way to play at school)
+    Double-click  "Build Hegemony App.command"   — once, at home.
+
+    It needs internet that one time (it downloads the app engine, about
+    100 MB) and takes a minute or two. When it finishes, Hegemony.app is
+    on your Desktop. Drag it into Applications if you like.
+
+    That app IS the whole game: its own server and its own browser engine
+    in one box. It never opens Chrome, never asks a website for anything,
+    and works with the wifi off. A school network that filters Chrome
+    doesn't know it exists.
+
+    First launch: if macOS says it "can't be opened", right-click the app
+    → Open, or System Settings → Privacy & Security → Open Anyway. If it
+    asks whether to allow incoming network connections, say yes — that's
+    what lets friends join.
+
+    The Game menu has everything else:
+        My Table               ⌘1    back to your own server
+        Join a Friend's Game…  ⌘J    type the address from their title bar
+        Copy My LAN Address    ⌘L    send this to friends
+        Toggle Full Screen     ⌃⌘F
+
+    To give the app to a friend: send them app/dist/Hegemony-mac-arm64.zip
+    (Apple Silicon Macs). They unzip it and right-click → Open the first
+    time. Their copy runs its own server too, so either of you can host.
+
+    When the game changes, double-click the Build file again and the app
+    catches up.
+
+    Scores and logs live in  ~/Library/Application Support/Hegemony.
+
+
+FRIENDS AT SCHOOL
+    Your title bar says  "friends join at 10.x.x.x:3000"  — that address
+    is you. A friend on the same wifi can:
+      · open it in a browser, if their browser isn't filtered, or
+      · open their own Hegemony app → Game → Join a Friend's Game… and
+        type it in.
+    Then give them your 4-letter room code as usual.
+
+
+START THE GAME IN A BROWSER INSTEAD (home use)
+    Double-click  "Play Hegemony.command"
+
+    A Terminal window opens, the game's server starts, and your browser
+    opens to it. Keep that window open while you play; closing it (or
+    pressing Ctrl+C) stops the server.
+
+    The game is served from this folder. It does not go out to any
+    website, so a blocked site or a filtered school network makes no
+    difference to it.
+
+    First time only: it installs its libraries, which needs internet for
+    about a minute. After that it runs offline.
+
+    If it says Node.js isn't installed, get it once from nodejs.org
+    (the green LTS button) and double-click the launcher again.
+
+
+PLAYING WITH FRIENDS ON THE SAME WIFI
+    The launcher prints two addresses. The second one looks like
+
+        FRIENDS JOIN AT    http://192.168.1.42:3000
+
+    Send your friends that line. They open it in their browser, on the
+    same wifi, and they are in your lobby — no install, no download.
+    Then you host a game as usual and give them the 4-letter room code.
+
+    Your Mac is the server, so leave the launcher window open and the
+    laptop awake for the whole game.
+
+    If a friend can't connect:
+      · make sure they're on the SAME wifi, not guest wifi or data
+      · macOS may ask to "allow incoming connections" — say yes
+      · some school and public networks deliberately stop devices from
+        talking to each other; that one can't be worked around, and you'd
+        need a home network or a phone hotspot
+
+
+MAKING IT COMPLETELY OFFLINE (optional)
+    The game still fetches three cosmetic things from the web: the
+    national flags, the map typefaces, and a faint paper texture. If
+    those are blocked, flags become coloured initials and the map uses
+    the serif fonts built into macOS — everything still plays fine.
+
+    To have them locally too, run this ONCE at home, on normal wifi:
+
+        Double-click  tools/make-offline.command
+
+    It copies all three into this folder. After that the game touches
+    the internet for nothing at all.

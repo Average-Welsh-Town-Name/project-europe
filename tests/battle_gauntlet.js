@@ -4,6 +4,7 @@
 // the screen. Every one must still show its armies and its painting.
 // Run against the real server:  PORT=3200 node server.js
 const { chromium } = require('playwright-core');
+const chromePath = require('./_chrome');
 const URL = 'http://localhost:' + (process.env.RELAY_PORT || '3200') + '/index.html';
 let pass = 0, fail = 0;
 const ok = (n, c, e = '') => {
@@ -12,7 +13,7 @@ const ok = (n, c, e = '') => {
 };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
-    const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+    const browser = await chromium.launch({ executablePath: chromePath() });
     const mk = async (label) => {
         const pg = await browser.newPage({ viewport: { width: 1280, height: 820 } });
         pg.on('pageerror', e => { if (!/Panzoom/.test(e.message)) console.log(`  [${label} ERROR] ${e.message}`); });

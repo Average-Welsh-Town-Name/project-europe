@@ -5,6 +5,7 @@
 // campaign… it doesn't do anything."
 // Runs against the REAL server:  PORT=3200 node server.js
 const { chromium } = require('playwright-core');
+const chromePath = require('./_chrome');
 const URL = 'http://localhost:' + (process.env.RELAY_PORT || '3200') + '/index.html';
 let pass = 0, fail = 0;
 const ok = (n, c, e = '') => {
@@ -13,7 +14,7 @@ const ok = (n, c, e = '') => {
 };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
-    const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+    const b = await chromium.launch({ executablePath: chromePath() });
     const p = await b.newPage({ viewport: { width: 1400, height: 900 } });
     const errs = []; p.on('pageerror', e => { if (!/Panzoom/.test(e.message)) errs.push(e.message); });
     await p.goto(URL, { waitUntil: 'domcontentloaded' });

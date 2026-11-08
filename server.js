@@ -5,8 +5,14 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 
+// 📁 Where the ledgers live. Normally right next to server.js; the desktop
+// app points this at its own Application Support folder so nothing is ever
+// written inside the app bundle.
+const DATA_DIR = process.env.HEGEMONY_DATA_DIR || __dirname;
+try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) {}
+
 // 🏆 The all-time ledger: wins and losses by commander name, across every game
-const LEADERBOARD_PATH = path.join(__dirname, 'leaderboard.json');
+const LEADERBOARD_PATH = path.join(DATA_DIR, 'leaderboard.json');
 let leaderboard = {};
 try { leaderboard = JSON.parse(fs.readFileSync(LEADERBOARD_PATH, 'utf8')) || {}; } catch (e) { leaderboard = {}; }
 function saveLeaderboard() {
@@ -26,7 +32,7 @@ function saveLeaderboard() {
 let GLOBAL_LB = { url: process.env.UPSTASH_REDIS_REST_URL || '', token: process.env.UPSTASH_REDIS_REST_TOKEN || '' };
 try {
     if (!GLOBAL_LB.url || !GLOBAL_LB.token) {
-        const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'global_leaderboard.json'), 'utf8'));
+        const cfg = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'global_leaderboard.json'), 'utf8'));
         if (cfg && cfg.url && cfg.token) GLOBAL_LB = { url: String(cfg.url).replace(/\/+$/, ''), token: cfg.token };
     }
 } catch (e) {}
@@ -66,7 +72,7 @@ function recordGlobalResult(winnerName, names) {
 // ⚖️ THE BALANCE LEDGER: which NATIONS win — humans and AI alike — for
 // balancing the game. Same shape as the commander ledger: a local file
 // fallback, and the shared Upstash store across all servers when configured.
-const NATION_STATS_PATH = path.join(__dirname, 'nation_stats.json');
+const NATION_STATS_PATH = path.join(DATA_DIR, 'nation_stats.json');
 let nationStats = {};
 try { nationStats = JSON.parse(fs.readFileSync(NATION_STATS_PATH, 'utf8')) || {}; } catch (e) { nationStats = {}; }
 function saveNationStats() {
@@ -134,7 +140,7 @@ async function fetchGlobalBoard() {
 // No names, no addresses, no room codes — only tallies. Written to the same
 // Upstash store as the ledgers when configured, and to telemetry.json locally
 // so it works with nothing configured at all.
-const TELEMETRY_PATH = path.join(__dirname, 'telemetry.json');
+const TELEMETRY_PATH = path.join(DATA_DIR, 'telemetry.json');
 let telemetry = {};
 try { telemetry = JSON.parse(fs.readFileSync(TELEMETRY_PATH, 'utf8')) || {}; } catch (e) { telemetry = {}; }
 let telemetryDirty = false;

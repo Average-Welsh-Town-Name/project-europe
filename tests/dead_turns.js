@@ -2,13 +2,14 @@
 // not sit at the table pretending to think. A LIVING machine still takes its
 // (brisker, ×0.4) beat so the table stays legible.
 const { chromium } = require('playwright-core');
+const chromePath = require('./_chrome');
 let pass = 0, fail = 0;
 const ok = (n, c, e = '') => {
     if (c) { pass++; console.log(`  \x1b[32m✔\x1b[0m ${n}`); }
     else { fail++; console.log(`  \x1b[31m✘ ${n}\x1b[0m${e ? '  → ' + e : ''}`); }
 };
 (async () => {
-    const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
+    const b = await chromium.launch({ executablePath: chromePath() });
     const p = await b.newPage({ viewport: { width: 1400, height: 900 } });
     const errs = []; p.on('pageerror', e => { if (!/Panzoom/.test(e.message)) errs.push(e.message); });
     await p.goto('http://localhost:3100/index.html', { waitUntil: 'domcontentloaded' });

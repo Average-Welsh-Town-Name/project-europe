@@ -8,6 +8,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Playfair+Display+SC:wght@700&family=Cinzel:wght@600;700&family=IM+Fell+English+SC&family=Bodoni+Moda:wght@700&family=Old+Standard+TT:wght@700&family=Libre+Baskerville:wght@700&family=EB+Garamond:wght@700&family=Marcellus&display=swap" rel="stylesheet">
+    <!-- 🔌 OFFLINE FONTS. Harmless 404 when absent; when tools/make-offline.command
+         has run it defines the same faces locally, so a blocked fonts.googleapis.com
+         (a school filter, a plane) still gets the real typefaces. -->
+    <link rel="stylesheet" href="vendor/fonts/fonts.css">
     <style>
         /* ==========================================================================
            CUSTOM GENERAL'S CURSOR
@@ -341,6 +345,11 @@
             width: min(56vw, 82vh); background: #fcfaf2; padding: 12px; border-radius: 2px;
             box-shadow: 0 24px 70px rgba(0,0,0,0.65), 0 0 0 1px rgba(0,0,0,0.3); z-index: 2; }
         #congress-map-wrap svg { width: 100%; height: auto; display: block; max-height: 60vh; margin: 0 auto; }
+        /* A WHOLE-CONTINENT chart stands taller on the table than a close-up of
+           one homeland — trimmed here so the crowns seated around the table are
+           never covered by the paper. */
+        #congress-map-wrap.hall-wide { width: min(50vw, 68vh); }
+        #congress-map-wrap.hall-wide svg { max-height: 49vh; }
         .congress-flag-card { position: absolute; width: 130px; text-align: center; z-index: 3;
             transform: translate(-50%, -50%); cursor: pointer; transition: transform 0.15s; }
         .congress-flag-card:hover { transform: translate(-50%, -50%) scale(1.1); }
@@ -395,6 +404,10 @@
            the taking phase, plus an intense outline on ALL the defender's land so
            even the smallest nation is findable on the map. */
         #range-layer .range-tint, #congress-map-wrap .range-tint { animation: range-pulse 1.4s ease-in-out infinite; }
+        /* 👑 The victor's claim: a STEADY crown-gold wash (never pulsing — the
+           pulse means "you may still click this"), so the whole table can see
+           what the winner has already taken off the board. */
+        #congress-map-wrap .partition-keep-tint { fill-opacity: 0.85; pointer-events: none; }
         @keyframes range-pulse { 0%, 100% { fill-opacity: 0.30; } 50% { fill-opacity: 0.65; } }
 
         /* Blue ink on the treaty map: each province stripped from the condemned
@@ -545,7 +558,13 @@
         #rotor-backdrop { position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; z-index: 0; display: none; pointer-events: none; background-color: #7ba0c2; }
         #camera-rotor.leaning #rotor-backdrop { display: block; }
         body.water-live #rotor-backdrop { background: transparent !important; }
-        #panzoom-target { display: block; box-sizing: border-box; will-change: transform; backface-visibility: hidden; background-color: #7ba0c2; background-image: linear-gradient(to right, rgba(28, 40, 55, 0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(28, 40, 55, 0.07) 1px, transparent 1px); background-size: 80px 80px; }
+        /* The graticule is no longer a CSS gradient: 1px gradient lines drawn on
+           a transformed layer are rasterised tile by tile at whatever scale the
+           compositor last chose, so some lines showed, some vanished, and they
+           jumped as the map moved. The grid is SVG geometry now (#graticule-layer,
+           drawn under the sea) — anti-aliased with the map, steady at every zoom. */
+        #panzoom-target { display: block; box-sizing: border-box; will-change: transform; backface-visibility: hidden; background-color: #7ba0c2; }
+        #graticule-layer line { stroke: #1c2837; stroke-opacity: 0.07; stroke-width: 1; }
 
         #map-svg { width: 100%; height: 100%; display: block; }
         /* 🌊 The living sea sits beneath the chart; when it is running, the
@@ -1742,6 +1761,7 @@
                 <!-- 🌊 THE SEA: coastal shelf bands, a drawn shoreline, open-water
                      wave marks and a compass rose. All static geometry beneath the
                      land, so panning and zooming stay cheap. -->
+                <g id="graticule-layer" style="pointer-events: none;"></g>
                 <g id="ocean-layer" style="pointer-events: none;"></g>
                 <g id="map-layer"></g>
                 <g id="realm-glow-layer" style="pointer-events: none;"></g>
@@ -1801,7 +1821,7 @@
     // screen and in /battles, so "which version is this player actually
     // running?" is a glance, never a guess. Half of every unreproducible bug
     // report is a stale client; this retires that half.
-    const GAME_BUILD = '2026-08-20a';
+    const GAME_BUILD = '2026-11-08b';
     try {
         console.log('[build]', GAME_BUILD);
         document.addEventListener('DOMContentLoaded', () => {
@@ -5295,8 +5315,35 @@
     // State is computed identically on every client from the shared battle
     // result; only READY signals ride the wire (picks ride claimProvince).
     // ==========================================================================
-    let partition = null; // { vassal, overlord, takers, shares, myPicks, ready }
+    let partition = null; // { vassal, overlord, takers, shares, myPicks, ready, phase, protectedSet, keep }
     let partitionPickSet = new Set();
+
+    // 👑 THE VICTOR'S CLAIM — why this session has two phases.
+    //
+    // The crown that WON the war keeps ~55% of the realm as its vassal and the
+    // neighbours carve the other 45%. The carve used to begin the instant the
+    // table opened, and the machines claim in milliseconds — so by the time a
+    // human had read the subtitle, the best of Spain was already spoken for and
+    // the winner was left with whatever the machines had declined. The player
+    // who actually won the war came away poorer than the bystanders.
+    //
+    // So the session now runs in order, exactly like the Congress: 'claim',
+    // where the victor marks the provinces it will not surrender, and then
+    // 'carve', where the neighbours divide only what was left unmarked. A
+    // marked province is never transferred — it stays with the kneeling crown
+    // and comes to the victor when the vassal is absorbed. Poland's partitions
+    // set no phase at all and are untouched by any of this.
+    const partitionPhase = () => (partition && partition.phase) || 'carve';
+    // What I am entitled to click RIGHT NOW, which depends on the phase.
+    function partitionPicksForMe() {
+        if (!partition) return 0;
+        const me = mySelectedFaction;
+        if (me === 'Observer Mode' || eliminatedNations.has(me)) return 0;
+        if (partitionPhase() === 'claim') return me === partition.overlord ? (partition.keep || 0) : 0;
+        return (partition.shares || {})[me] || 0;
+    }
+    // A province the victor has marked is out of the carve entirely.
+    const partitionProtected = () => (partition && partition.protectedSet) || new Set();
 
     function sendPartition(o) {
         socket.emit('nationalEvent', { partition: o });
@@ -5304,11 +5351,154 @@
     }
     function handlePartitionMsg(o) {
         if (!o || !partition) return;
+        // 👑 the victor's mark, echoed to every client so the HOST (which runs
+        // the machines' carving) knows what it may not touch
+        if (o.protect && o.protect.rids) {
+            o.protect.rids.forEach(rid => {
+                partition.protectedSet.add(rid);
+                paintPartitionProtected(rid);
+            });
+            updatePartitionSub();
+        }
         if (o.ready && o.ready.voter && !partition.ready[o.ready.voter]) {
             partition.ready[o.ready.voter] = true;
             updatePartitionReadyChips();
+            // The victor pressing Ready is what opens the carving.
+            if (partitionPhase() === 'claim' && o.ready.voter === partition.overlord) {
+                beginPartitionCarve();
+                return;
+            }
+            if (amIHost) maybeRunAICarve();
             checkPartitionAllReady();
         }
+    }
+
+    // ---- phase two: the neighbours divide what the victor left ----
+    function beginPartitionCarve() {
+        if (!partition || partitionPhase() !== 'claim') return;
+        partition.phase = 'carve';
+        // the victor's seat is spent; every taker starts afresh
+        partition.ready = {};
+        partition.myPicks = partitionPicksForMe();
+        const prot = partition.protectedSet.size;
+        logEvent(`✂️ The victor's claim is sealed — ${prot} province${prot === 1 ? '' : 's'} of <strong>${extractFlagAndName(partition.vassal).name}</strong> ${prot === 1 ? 'is' : 'are'} beyond the neighbours' reach. The carving begins.`);
+        updatePartitionSub();
+        setupPartitionReadyBtn();   // the takers' buttons appear now
+        updatePartitionReadyBtn();
+        updatePartitionReadyChips();
+        refreshPartitionPick();
+        // The victor has already had its say — its seat nods automatically so
+        // the table can adjourn the moment the last knife is down.
+        if (partition.overlord === mySelectedFaction) {
+            setTimeout(() => {
+                if (partition && partitionPhase() === 'carve' && !partition.ready[mySelectedFaction]) {
+                    sendPartition({ ready: { voter: mySelectedFaction } });
+                }
+            }, 700);
+        }
+        if (amIHost) scheduleCarvePhase();
+    }
+
+    // The machines hold their knives until every human taker has chosen — the
+    // whole point of the fix. A straggler cannot stall the table forever, so a
+    // deadline releases them anyway.
+    let aiCarveDone = false, aiCarveDeadline = 0;
+    function humanTakersOutstanding() {
+        if (!partition) return 0;
+        return partition.takers.filter(t =>
+            !isMachinePlayed(t) && !eliminatedNations.has(t) &&
+            (partition.shares || {})[t] && !partition.ready[t]).length;
+    }
+    function scheduleCarvePhase() {
+        aiCarveDone = false;
+        aiCarveDeadline = Date.now() + 60000;   // 60s of courtesy, then the knives come out
+        setTimeout(maybeRunAICarve, 2200);      // no humans owed? the carve starts at once
+        setTimeout(maybeRunAICarve, 60500);
+    }
+    function maybeRunAICarve() {
+        if (!amIHost || !partition || aiCarveDone || partitionPhase() !== 'carve') return;
+        if (humanTakersOutstanding() > 0 && Date.now() < aiCarveDeadline) return;
+        aiCarveDone = true;
+        const vassal = partition.vassal, shares = partition.shares;
+        let d = 0;
+        for (const t of partition.takers) {
+            if (!isMachinePlayed(t) || !shares[t]) continue;
+            const share = shares[t];
+            setTimeout(() => {
+                if (partition && partition.vassal === vassal) {
+                    // the victor's marked land is passed over entirely
+                    transferProvinces(vassal, t, getFactionColor(t), share, partitionProtected());
+                    sendPartition({ ready: { voter: t } });
+                }
+            }, d);
+            d += 1400;
+        }
+        // seats with nothing to carve simply nod
+        [partition.overlord, vassal].concat(partition.takers.filter(t => !shares[t])).forEach((f, i) => {
+            if (!f || !isMachinePlayed(f)) return;
+            setTimeout(() => { if (partition) sendPartition({ ready: { voter: f } }); }, 400 + i * 500);
+        });
+    }
+
+    // The victor's mark, painted in the VICTOR'S OWN COLOUR — so the chart
+    // already shows the map as it will be, and the mark can never disappear
+    // into the colour of the realm being carved. (A crown-gold wash was the
+    // obvious choice and the wrong one: Spain's own yellow swallowed it whole.)
+    function paintPartitionProtected(rid) {
+        const wrap = document.getElementById('congress-map-wrap');
+        const svg = wrap ? wrap.querySelector('svg') : null;
+        if (!svg || !partition || svg.querySelector(`.partition-keep-tint[data-keep="${rid}"]`)) return;
+        const p = svg.querySelector(`path[data-rid="${rid}"]`);
+        if (!p) return;
+        const t = p.cloneNode(false);
+        t.removeAttribute('style'); t.removeAttribute('data-rid');
+        t.setAttribute('class', 'partition-keep-tint');
+        t.setAttribute('data-keep', rid);
+        t.setAttribute('fill', getFactionColor(partition.overlord) || '#2c3e50');
+        t.setAttribute('stroke', '#fff6da');
+        t.setAttribute('stroke-width', '2.2');
+        t.style.pointerEvents = 'none';
+        svg.appendChild(t);
+    }
+
+    // What a province is worth to whoever is choosing: cities and walls first.
+    function partitionProvinceValue(rid) {
+        let v = 1;
+        try {
+            if (cityData.some(c => c.regionId === rid)) v += 4;
+            if (fortifiedProvinces[rid]) v += 2;
+        } catch (e) {}
+        return v;
+    }
+
+    // 👑 A MACHINE victor claims by the same right a player has: the richest
+    // land it can hold in one piece, starting along its own frontier. Without
+    // this an AI that won the war would be carved up by its own neighbours
+    // exactly as the player used to be.
+    function aiClaimVictorsShare(overlord, vassal) {
+        if (!partition) return;
+        const keep = partition.keep || 0;
+        if (keep <= 0) return;
+        const pool = (partition.all || []).filter(rid =>
+            localClaimedProvinces[rid] && localClaimedProvinces[rid].owner === vassal && !tinyProvinces.has(rid));
+        if (!pool.length) return;
+        const mine = [];
+        for (const rid in localClaimedProvinces) if (localClaimedProvinces[rid].owner === overlord) mine.push(rid);
+        const touches = (rid, list) => list.some(m => adjacencyMap[m] && adjacencyMap[m].includes(rid));
+        const chosen = [];
+        while (chosen.length < keep) {
+            let best = null, bv = -1;
+            for (const rid of pool) {
+                if (chosen.includes(rid)) continue;
+                const s = partitionProvinceValue(rid)
+                    + (touches(rid, mine) ? 3 : 0)
+                    + (chosen.length && touches(rid, chosen) ? 2 : 0);
+                if (s > bv) { bv = s; best = rid; }
+            }
+            if (!best) break;
+            chosen.push(best);
+        }
+        if (chosen.length) sendPartition({ protect: { rids: chosen } });
     }
 
     function fireVassalCards(vassal, overlord) {
@@ -5468,8 +5658,8 @@
             f !== poland && !takers.includes(f) && !eliminatedNations.has(f) && !isRebelFaction(f));
         seatHallFlags(takers, witnesses, poland);
         ov.classList.add('active');
-        playSfx('sound/paper_rustling1.wav', 0.9);
-        setTimeout(() => playSfx('sound/murmur.wav', 0.55), 400);
+        playAtmosphere('sound/paper_rustling1.wav', 0.9);
+        setTimeout(() => playAtmosphere('sound/murmur.wav', 0.55), 400);
         logEvent(`🦅 <strong>THE ${ordinal.toUpperCase()} PARTITION OF POLAND</strong> — ${takers.length} power${takers.length === 1 ? '' : 's'} at the table, ${per} province${per === 1 ? '' : 's'} to each. ${stage === 3 ? 'Survive THIS, and the Hussars ride.' : ''}`);
 
         beginCongressTakeHighlight(poland);
@@ -5680,14 +5870,24 @@
         const base = Math.floor(carve / takers.length);
         takers.forEach(t => shares[t] = base);
         for (let i = 0; i < carve - base * takers.length; i++) shares[takers[i]]++;
-        partition = { vassal, overlord, takers, shares, ready: {},
-            myPicks: (mySelectedFaction !== 'Observer Mode' && !eliminatedNations.has(mySelectedFaction) && shares[mySelectedFaction]) || 0 };
+        // 👑 The victor marks first (see partitionPicksForMe); the neighbours
+        // carve only what is left unmarked.
+        partition = { vassal, overlord, takers, shares, ready: {}, all: all.slice(),
+            phase: 'claim', protectedSet: new Set(), keep: Math.max(0, all.length - carve),
+            myPicks: 0 };
+        partition.myPicks = partitionPicksForMe();
         hallSceneHold = true;
 
         document.getElementById('congress-title').innerText = `The Partition of ${vName}`;
         updatePartitionSub();
-        // The chart is a CLOSE-UP of the realm being carved
-        const wrap = buildHallMap(all);
+        // 🗺️ THE WHOLE CHART, not a close-up of the homeland. By the time the
+        // Succession fires, Spain is rarely just Iberia — a crown that has been
+        // playing for thirty turns holds land across the continent, and a
+        // close-up cropped to its heartland hid provinces that were on the
+        // table and could not be clicked. Every province being carved must be
+        // visible to everyone choosing, wherever in the world it sits.
+        const wrap = buildHallMap();
+        if (wrap) wrap.classList.add('hall-wide');   // the continent needs the smaller paper
         if (wrap) {
             wrap.onclick = (e) => {
                 const p = e.target.closest('path');
@@ -5702,8 +5902,8 @@
             !eliminatedNations.has(f) && !isRebelFaction(f));
         seatHallFlags([overlord].concat(takers), witnesses, vassal);
         ov.classList.add('active');
-        playSfx('sound/paper_rustling1.wav', 0.9);
-        setTimeout(() => playSfx('sound/murmur.wav', 0.55), 400);
+        playAtmosphere('sound/paper_rustling1.wav', 0.9);
+        setTimeout(() => playAtmosphere('sound/murmur.wav', 0.55), 400);
         logEvent(`✂️ <strong>THE PARTITION OF ${vName.toUpperCase()}</strong> — ${oName} keeps the crown as overlord; ${takers.length} neighboring power${takers.length === 1 ? '' : 's'} carve${takers.length === 1 ? 's' : ''} ${carve} province${carve === 1 ? '' : 's'} between them.`);
 
         // Blue ink marks every seizure on the real map and the chart alike
@@ -5712,35 +5912,33 @@
         setupPartitionReadyBtn();
         updatePartitionReadyChips();
 
-        // HOST: AI takers redraw the chart on a clock, then declare ready;
-        // an AI overlord (and a fallen AI crown) ready up without ceremony.
+        // HOST: the CLAIM phase runs first. A machine victor marks its own keep
+        // (the same right a player has) and then opens the carving; the knives
+        // wait for the humans in maybeRunAICarve.
         if (amIHost) {
-            let d = 2600;
-            for (const t of takers) {
-                if (!isMachinePlayed(t) || !shares[t]) continue;
-                const share = shares[t];
+            if (isMachinePlayed(overlord)) {
                 setTimeout(() => {
-                    if (partition && partition.vassal === vassal) {
-                        transferProvinces(vassal, t, getFactionColor(t), share);
-                        sendPartition({ ready: { voter: t } });
-                    }
-                }, d);
-                d += 1400;
+                    if (!partition || partition.vassal !== vassal || partitionPhase() !== 'claim') return;
+                    aiClaimVictorsShare(overlord, vassal);
+                    sendPartition({ ready: { voter: overlord } });
+                }, 2600);
             }
-            [overlord, vassal].concat(takers.filter(t => !shares[t])).forEach((f, i) => {
-                if (!isMachinePlayed(f)) return;
-                setTimeout(() => { if (partition) sendPartition({ ready: { voter: f } }); }, 1600 + i * 500);
-            });
             // Straggler clock: after 90s the session is gavelled to a close.
             // It closes THIS session or none — checking merely that A partition
             // exists let this timer gavel a later, unrelated one shut.
+            // Two phases now, so it gavels twice: the claim closes at 75s
+            // (which opens the carving), and the carving itself at 150s.
             const closing = partition;
+            setTimeout(() => {
+                if (!partition || partition !== closing || partitionPhase() !== 'claim') return;
+                sendPartition({ ready: { voter: partition.overlord } });
+            }, 75000);
             setTimeout(() => {
                 if (!partition || partition !== closing) return;
                 [partition.overlord, partition.vassal].concat(partition.takers).forEach(f => {
-                    if (!partition.ready[f]) sendPartition({ ready: { voter: f } });
+                    if (f && !partition.ready[f]) sendPartition({ ready: { voter: f } });
                 });
-            }, 90000);
+            }, 150000);
         }
     }
 
@@ -5762,6 +5960,20 @@
             return;
         }
         const oName = extractFlagAndName(partition.overlord).name;
+        // 👑 PHASE ONE — the victor marks, and nobody else may touch the chart
+        if (partitionPhase() === 'claim') {
+            const kept = partition.protectedSet.size;
+            if (partition.overlord === mySelectedFaction) {
+                sub.innerText = partition.myPicks > 0
+                    ? `You won this war — so you choose FIRST. Mark the provinces of ${vName} you will not surrender (up to ${partition.myPicks} more); the neighbours may carve only what you leave unmarked. Press Ready when you are satisfied.`
+                    : `Your claim is full — ${kept} province${kept === 1 ? '' : 's'} of ${vName} are beyond the neighbours' reach. Press Ready to open the carving.`;
+            } else if (partition.vassal === mySelectedFaction) {
+                sub.innerText = `Your crown passes to ${oName}, and the victor is choosing which of your provinces it keeps. What it leaves, the neighbours will carve.`;
+            } else {
+                sub.innerText = `${oName} won the crown of ${vName} and claims first — ${kept} province${kept === 1 ? '' : 's'} marked so far. Whatever is left unmarked comes to the table for carving.`;
+            }
+            return;
+        }
         if (partition.vassal === mySelectedFaction) {
             sub.innerText = `Your crown passes to ${oName} — and the powers carve your borderlands between them. Remember every hand at this table.`;
         } else if (partition.myPicks > 0) {
@@ -5781,7 +5993,16 @@
         svg.querySelectorAll('.congress-pick-tint').forEach(el => el.remove());
         partitionPickSet = new Set();
         if (!partition || partition.myPicks <= 0) return;
-        attackingRangeOf(partition.vassal).forEach(rid => {
+        // 👑 THE VICTOR chooses from the WHOLE realm it has just conquered —
+        // reach is a rule for neighbours reaching across a border, and the
+        // winner is already inside. Everyone else picks within their reach,
+        // and never from what the victor has marked.
+        const prot = partitionProtected();
+        const candidates = partitionPhase() === 'claim'
+            ? (partition.all || []).filter(rid => !prot.has(rid) && !tinyProvinces.has(rid) &&
+                  localClaimedProvinces[rid] && localClaimedProvinces[rid].owner === partition.vassal)
+            : attackingRangeOf(partition.vassal).filter(rid => !prot.has(rid));
+        candidates.forEach(rid => {
             const p = svg.querySelector(`path[data-rid="${rid}"]`);
             if (!p) return;
             partitionPickSet.add(rid);
@@ -5796,7 +6017,9 @@
         });
         if (partitionPickSet.size === 0 && partition.myPicks > 0) {
             partition.myPicks = 0;
-            document.getElementById('congress-sub').innerText = `No provinces of ${extractFlagAndName(partition.vassal).name} lie within your reach — your award is forfeit.`;
+            if (partitionPhase() !== 'claim') {
+                document.getElementById('congress-sub').innerText = `No provinces of ${extractFlagAndName(partition.vassal).name} lie within your reach — your award is forfeit.`;
+            }
             updatePartitionReadyBtn();
         }
     }
@@ -5805,6 +6028,20 @@
         if (!partition || partition.myPicks <= 0) return;
         const c = localClaimedProvinces[rid];
         if (!c || c.owner !== partition.vassal) { refreshPartitionPick(); return; } // someone beat me to it
+        // 👑 THE VICTOR'S CLAIM does not move the border — it MARKS the province
+        // as untouchable. The land stays with the kneeling crown and comes to
+        // the victor when the vassal is absorbed, exactly as the crown always
+        // worked; what changes is that the neighbours can no longer take it.
+        if (partitionPhase() === 'claim') {
+            if (partitionProtected().has(rid)) return;
+            partition.myPicks--;
+            sendPartition({ protect: { rids: [rid] } });
+            playAtmosphere('sound/pen_on_paper.wav', 0.7);
+            updatePartitionSub();
+            updatePartitionReadyBtn();
+            refreshPartitionPick();
+            return;
+        }
         const me = mySelectedFaction, col = mySelectedColor;
         partition.myPicks--;
         localClaimedProvinces[rid] = { owner: me, color: col };
@@ -5813,7 +6050,7 @@
         // contested: the partition table claims simultaneously — the server decides
         socket.emit('claimProvince', { regionId: rid, color: col, owner: me, contested: true, epoch: 'partition:' + (partition.kind || '') + ':' + (partition.stage || '') });
         assimilateIslands(rid, me, col, myOwnedProvinces);
-        playSfx('sound/pen_on_paper.wav', 0.7);
+        playAtmosphere('sound/pen_on_paper.wav', 0.7);
         updateMilitaryStats();
         updatePartitionSub();
         updatePartitionReadyBtn();
@@ -5827,6 +6064,8 @@
         const involved = me !== 'Observer Mode' && !eliminatedNations.has(me) &&
             (me === partition.overlord || me === partition.vassal || partition.takers.includes(me));
         if (!involved) return; // spectators merely watch
+        // In the claim phase only the victor has anything to say
+        if (partitionPhase() === 'claim' && me !== partition.overlord) { b.classList.remove('show'); return; }
         b.classList.add('show');
         updatePartitionReadyBtn();
         b.onclick = () => {
@@ -5838,6 +6077,17 @@
     function updatePartitionReadyBtn() {
         const b = document.getElementById('congress-ready-btn');
         if (!b || !partition) return;
+        // 👑 The victor is never FORCED to fill its claim — marking is a right,
+        // not a chore. Ready is live from the first moment; anything left
+        // unmarked simply goes into the pot with everything else.
+        if (partitionPhase() === 'claim') {
+            b.disabled = false;
+            const kept = partition.protectedSet.size;
+            b.innerText = partition.myPicks > 0
+                ? `✓ SEAL MY CLAIM (${kept} marked)`
+                : `✓ SEAL MY CLAIM (${kept})`;
+            return;
+        }
         if (partition.myPicks > 0) {
             b.disabled = true;
             b.innerText = `✍ CLAIM YOUR ${partition.myPicks} PROVINCE${partition.myPicks === 1 ? '' : 'S'} FIRST`;
@@ -5852,15 +6102,17 @@
             const f = card.dataset.faction;
             const r = card.querySelector('.cf-ready');
             if (!r || !f) return;
+            const claiming = partitionPhase() === 'claim';
             if (partition.ready[f]) { r.className = 'cf-ready show'; r.innerText = 'Ready ✓'; }
             else if (f === partition.vassal) { r.className = 'cf-ready show waiting'; r.innerText = partition.kind === 'poland' ? '🦅 Enduring' : '👑 Kneeling'; }
-            else if (f === partition.overlord) { r.className = 'cf-ready show waiting'; r.innerText = '👑 Crowned'; }
-            else if ((partition.shares || {})[f]) { r.className = 'cf-ready show waiting'; r.innerText = '✍ Carving…'; }
+            else if (f === partition.overlord) { r.className = 'cf-ready show waiting'; r.innerText = claiming ? '👑 Claiming…' : '👑 Crowned'; }
+            else if ((partition.shares || {})[f]) { r.className = 'cf-ready show waiting'; r.innerText = claiming ? '⏳ Waiting' : '✍ Carving…'; }
             else { r.className = 'cf-ready show waiting'; r.innerText = '…'; }
         });
     }
     function checkPartitionAllReady() {
         if (!partition) return;
+        if (partitionPhase() === 'claim') return;   // the claim closes itself, into the carve
         const seats = [partition.overlord, partition.vassal].concat(partition.takers).filter(Boolean);
         if (!seats.every(f => eliminatedNations.has(f) || partition.ready[f])) return;
         if (partition.myPicks > 0) {
@@ -5883,7 +6135,7 @@
         const ov = document.getElementById('congress-overlay');
         if (ov && ov.classList.contains('active') && !congress) {
             ov.classList.add('closing');
-            playSfx('sound/paper_rustling2.wav', 0.8);
+            playAtmosphere('sound/paper_rustling2.wav', 0.8);
             setTimeout(() => {
                 ov.classList.remove('active', 'closing');
                 document.getElementById('congress-flags').innerHTML = '';
@@ -6782,10 +7034,11 @@
         const wrap = document.getElementById('congress-map-wrap');
         wrap.innerHTML = '';
         wrap.onclick = null;
+        wrap.classList.remove('hall-wide');   // each scene sizes its own paper
         const src = document.getElementById('map-svg');
         if (!src) return null;
         const clone = src.cloneNode(true);
-        ['range-layer', 'congress-take-layer', 'capital-arrow-layer', 'rec-city-layer', 'claims-layer', 'resource-layer', 'nation-labels-layer'].forEach(id => {
+        ['graticule-layer', 'range-layer', 'congress-take-layer', 'capital-arrow-layer', 'rec-city-layer', 'claims-layer', 'resource-layer', 'nation-labels-layer'].forEach(id => {
             const el = clone.querySelector('#' + id); if (el) el.remove();
         });
         clone.querySelectorAll('[filter]').forEach(el => el.removeAttribute('filter'));
@@ -6892,8 +7145,8 @@
         buildHallMap(zoomIds);
         seatHallFlags(mainFlags, spectatorFlags, honoree);
         ov.classList.add('active');
-        playSfx('sound/paper_rustling1.wav', 0.9);
-        setTimeout(() => playSfx('sound/murmur.wav', 0.55), 400);
+        playAtmosphere('sound/paper_rustling1.wav', 0.9);
+        setTimeout(() => playAtmosphere('sound/murmur.wav', 0.55), 400);
         setTimeout(() => { closeHallScene(); hallSceneHold = false; }, duration || 12000);
     }
     function closeHallScene() {
@@ -6901,7 +7154,7 @@
         const ov = document.getElementById('congress-overlay');
         if (!ov || !ov.classList.contains('active')) return;
         ov.classList.add('closing');
-        playSfx('sound/paper_rustling2.wav', 0.8);
+        playAtmosphere('sound/paper_rustling2.wav', 0.8);
         setTimeout(() => {
             ov.classList.remove('active', 'closing');
             document.getElementById('congress-flags').innerHTML = '';
@@ -7014,8 +7267,8 @@
 
         document.getElementById('congress-overlay').classList.add('active');
         // The chart thumps onto the table; the hall murmurs as the powers sit
-        playSfx('sound/paper_rustling1.wav', 0.9);
-        setTimeout(() => playSfx('sound/murmur.wav', 0.55), 400);
+        playAtmosphere('sound/paper_rustling1.wav', 0.9);
+        setTimeout(() => playAtmosphere('sound/murmur.wav', 0.55), 400);
 
         // Votes (and readiness) that arrived while the painting was on screen
         // are painted onto the seats the moment the hall opens
@@ -7068,7 +7321,7 @@
         }
 
         updateCongressChips(); // open ballots — every delegation's choice revealed
-        playSfx('sound/pen_on_paper.wav', 0.85); // the verdict is inscribed in the minutes
+        playAtmosphere('sound/pen_on_paper.wav', 0.85); // the verdict is inscribed in the minutes
 
         const title = document.getElementById('congress-title');
         const sub = document.getElementById('congress-sub');
@@ -7221,7 +7474,7 @@
         // contested: the table is picking at the same time, so the server decides
         socket.emit('claimProvince', { regionId: rid, color: col, owner: me, contested: true, epoch: 'congress:' + (congress.city || '') });
         assimilateIslands(rid, me, col, myOwnedProvinces);
-        playSfx('sound/pen_on_paper.wav', 0.7);
+        playAtmosphere('sound/pen_on_paper.wav', 0.7);
         updateMilitaryStats();
         updateCongressSub();
         updateCongressReadyBtn();
@@ -7295,7 +7548,7 @@
         // The camera DIVES back down to the table: the map swells past the
         // lens as the hall fades, and only then is the stage struck.
         ov.classList.add('closing');
-        playSfx('sound/paper_rustling2.wav', 0.8); // the charts are gathered up
+        playAtmosphere('sound/paper_rustling2.wav', 0.8); // the charts are gathered up
         setTimeout(() => {
             ov.classList.remove('active', 'closing');
             document.getElementById('congress-flags').innerHTML = '';
@@ -8585,6 +8838,78 @@
         a.play().catch(() => {});
     }
 
+    // ==========================================================================
+    // 🎼 THE ATMOSPHERE LAYER — papery sound that knows where the music is.
+    //
+    // The ambient bed is not one texture: it alternates SONGS (strings) with
+    // INTERMISSIONS (crowd murmur, pen, paper, one true silence). The scene
+    // sounds — rustling charts, a scratching pen, a murmuring hall — belong in
+    // the gaps, not over a melody. Two things used to put them there anyway:
+    //
+    //   · murmur.wav is SIXTY-SIX SECONDS long, and paper_rustling2 thirteen.
+    //     Fired as a one-shot when a table opened, a single murmur ran straight
+    //     through the end of the intermission and halfway into the next song.
+    //   · a second browser window (a tab left open, or two windows for testing)
+    //     runs its own copy of the bed at its own offset, so one window's
+    //     intermission plays over the other's song.
+    //
+    // So atmosphere now goes through here: it never STARTS over a song, and
+    // anything still running when a song begins is faded out rather than left
+    // to talk over the strings. The bed itself pauses when the tab is hidden,
+    // which keeps a second window silent.
+    //
+    // The windows below are measured from the track itself (melody on/off), not
+    // guessed: songs run 0:00.8–1:17.1, 1:58.2–2:56.1 and 3:45.1–4:23.3 of the
+    // 5:27.4 loop. Re-measure these if the bed is ever re-cut.
+    // ==========================================================================
+    const AMBIENT_SONGS = [[0.8, 77.1], [118.2, 176.1], [225.1, 263.3]];
+    function ambientInSong() {
+        // No bed playing (not started, muted, paused) means nothing to clash with.
+        if (!audioEnabled || !ambientStarted || ambientAudio.paused) return false;
+        const t = ambientAudio.currentTime;
+        if (!isFinite(t)) return false;
+        return AMBIENT_SONGS.some(w => t >= w[0] && t < w[1]);
+    }
+    const atmosphereVoices = new Set();
+    function stopAtmosphere(a) {
+        atmosphereVoices.delete(a);
+        // eased out over ~0.4s: a hard cut on a 66-second murmur is its own noise
+        const fade = setInterval(() => {
+            const v = a.volume;
+            if (v <= 0.05) { clearInterval(fade); try { a.pause(); } catch (e) {} return; }
+            a.volume = Math.max(0, v - 0.08);
+        }, 40);
+    }
+    function playAtmosphere(src, vol) {
+        if (!audioEnabled) return;
+        if (ambientInSong()) return;          // the strings have the floor
+        const a = new Audio(src);
+        a.volume = (vol === undefined) ? 1 : vol;
+        atmosphereVoices.add(a);
+        a.addEventListener('ended', () => atmosphereVoices.delete(a));
+        a.play().catch(() => atmosphereVoices.delete(a));
+    }
+    // The watchman: a long atmosphere that outlives its intermission is shown out.
+    setInterval(() => {
+        if (!atmosphereVoices.size || !ambientInSong()) return;
+        Array.from(atmosphereVoices).forEach(stopAtmosphere);
+    }, 250);
+
+    // 🪟 ONE BED PER PLAYER. Every page that loads the game builds its own
+    // ambient element, so a second window (or a forgotten tab) plays the same
+    // track at a different offset and you hear both at once. Pausing the bed
+    // while the tab is hidden leaves exactly one playing: whichever you are
+    // looking at. It resumes where it left off.
+    document.addEventListener('visibilitychange', () => {
+        if (!audioEnabled) return;
+        if (document.hidden) {
+            if (ambientStarted) { try { ambientAudio.pause(); } catch (e) {} }
+            Array.from(atmosphereVoices).forEach(stopAtmosphere);
+        } else if (ambientStarted && !document.getElementById('game-screen').classList.contains('hidden')) {
+            ambientAudio.play().catch(() => {});
+        }
+    });
+
     function startAmbient() {
         if (ambientStarted || !audioEnabled) return;
         if (document.getElementById('game-screen').classList.contains('hidden')) return;
@@ -8770,7 +9095,55 @@
         if (rawFactionName(factionStr) === 'Ottoman Empire' || rawFactionName(factionStr) === 'The Ottomans' || name === 'Ottoman Empire' || name === 'The Ottomans') return 'art/ottomanflag.jpg';
         // display name FIRST: the Soviet Union flies 'su', not Russia's 'ru'
         const code = FLAG_CODES[name] || FLAG_CODES[rawFactionName(factionStr)];
-        return code ? `https://flagcdn.com/w160/${code}.png` : null;
+        return code ? (flagsVendored ? flagLocalUrl(code) : flagCdnUrl(code)) : null;
+    }
+
+    // ==========================================================================
+    // 🏴 THE FLAG CASCADE — a flag is never a broken-image icon.
+    //
+    // National flags came straight from flagcdn.com, which is fine on an open
+    // connection and useless behind a school or office filter: every flag on
+    // every screen became the browser's grey torn-page glyph. The order is now
+    //   1. vendor/flags/<code>.png — a local copy, works with NO internet at all
+    //   2. flagcdn.com            — the old source, when the network allows it
+    //   3. a painted monogram      — the nation's initial on its own colours,
+    //                                the same tile a nation without a code gets
+    // Drop PNGs into vendor/flags (tools/make-offline.command fetches them) and
+    // the game stops touching the internet for flags entirely.
+    // ==========================================================================
+    const flagLocalUrl = code => `vendor/flags/${code}.png`;
+    const flagCdnUrl = code => `https://flagcdn.com/w160/${code}.png`;
+    // The crest paints its flag with CSS backgrounds, which cannot report a
+    // failure — so it asks ONCE, at load, whether local flags are installed.
+    let flagsVendored = false;
+    (function () {
+        const probe = new Image();
+        probe.onload = () => { flagsVendored = true; };
+        probe.src = flagLocalUrl('fr');
+    })();
+    window.flagImgFailed = function (img) {
+        const code = img.getAttribute('data-flag-code') || '';
+        if (img.getAttribute('data-stage') !== 'cdn' && code) {
+            img.setAttribute('data-stage', 'cdn');       // step 2: try the CDN
+            img.src = flagCdnUrl(code);
+            return;
+        }
+        const colour = img.getAttribute('data-colour') || '#7f8c8d';   // step 3: the monogram
+        const letter = img.getAttribute('data-letter') || '?';
+        const box = img.parentNode;
+        const span = document.createElement('span');
+        span.className = 'flag-fallback';
+        span.style.fontSize = Math.max(8, Math.round(((box && box.offsetHeight) || 15) * 0.55)) + 'px';
+        span.style.background = `linear-gradient(135deg, ${colour} 0%, ${colour} 52%, ${darkenHex(colour, 0.62)} 52%, ${darkenHex(colour, 0.62)} 100%)`;
+        span.textContent = letter;
+        try { img.replaceWith(span); } catch (e) { if (box) box.replaceChild(span, img); }
+    };
+    // The <img> that knows how to fall back, for any national flag with a code.
+    function flagImgTag(code, name, factionStr, style) {
+        const colour = getFactionColor(factionStr) || '#7f8c8d';
+        return `<img src="${flagLocalUrl(code)}" alt="${esc(name)}"`
+            + ` data-flag-code="${esc(code)}" data-colour="${esc(colour)}" data-letter="${esc(name.charAt(0))}"`
+            + ` onerror="flagImgFailed(this)"${style ? ' style="' + style + '"' : ''}>`;
     }
 
     // 🦅 Austria answers to three names across a campaign — the Archduchy it starts
@@ -8805,7 +9178,7 @@
             // The improved Ottoman banner (player-supplied art)
             inner = `<img src="art/ottomanflag.jpg" alt="Ottoman Empire" style="width:100%;height:100%;object-fit:cover;display:block;">`;
         } else if (code) {
-            inner = `<img src="https://flagcdn.com/w160/${code}.png" alt="${name}">`;
+            inner = flagImgTag(code, name, factionStr);
         } else {
             const color = getFactionColor(factionStr);
             inner = `<span class="flag-fallback" style="font-size:${Math.round(h * 0.55)}px; background: linear-gradient(135deg, ${color} 0%, ${color} 52%, ${darkenHex(color, 0.62)} 52%, ${darkenHex(color, 0.62)} 100%);">${name.charAt(0)}</span>`;
@@ -8878,7 +9251,14 @@
                     `background-image:url('${src}');background-size:${FW}px ${FH}px;background-position:-${(i * sw).toFixed(2)}px 0;` +
                     `animation-delay:${(-i * 0.051).toFixed(3)}s"></span>`;
             }
-            flagPart = `<div class="crest-flag" style="width:${FW}px;height:${FH}px">${slices}</div>`;
+            // The nation's colour sits UNDER the silk: if the banner itself
+            // never loads (a filtered network, no vendored copy), the crest
+            // reads as a plain coloured flag instead of an empty frame.
+            // No colour UNDER the silk: the ribbons bob ±3px and a solid box
+            // peeks out around them. A hidden probe loads the same banner and
+            // paints the nation's colour only if it never arrives.
+            flagPart = `<div class="crest-flag" style="width:${FW}px;height:${FH}px">${slices}` +
+                `<img src="${src}" alt="" style="display:none" data-c="${mySelectedColor}" onerror="this.parentNode.style.background=this.dataset.c"></div>`;
         } else {
             flagPart = `<div class="crest-flag" style="width:${FW}px;height:${FH}px"><div class="crest-flag-solid" style="background:${mySelectedColor}"></div></div>`;
         }
@@ -11082,8 +11462,12 @@
         refreshRangeHighlight();
     }
 
-    function transferProvinces(loserName, winnerName, winnerColor, count) {
+    // `spared` (optional): provinces this transfer must not touch — the
+    // victor's claim at a Partition table, which is marked before the
+    // neighbours ever pick up a knife.
+    function transferProvinces(loserName, winnerName, winnerColor, count, spared) {
         const loserColor = getFactionColor(loserName);
+        const untouchable = spared || new Set();
         let taken = 0;
 
         // ⚡ The two rosters used to be rebuilt from all ~474 provinces on EVERY
@@ -11096,7 +11480,8 @@
         for (let rid in localClaimedProvinces) {
             if (localClaimedProvinces[rid].owner === winnerName) winnerOwned.push(rid);
             // Tiny islands are never war spoils — they follow the mainland instead
-            else if (localClaimedProvinces[rid].owner === loserName && !tinyProvinces.has(rid)) loserOwned.push(rid);
+            else if (localClaimedProvinces[rid].owner === loserName && !tinyProvinces.has(rid)
+                     && !untouchable.has(rid)) loserOwned.push(rid);
         }
         const batch = [];
 
@@ -12521,7 +12906,9 @@
 
                 labelText.setAttribute('font-size', fontSize + 'px');
                 labelText.setAttribute('font-weight', 'bold');
-                labelText.setAttribute('font-family', `'${PALETTE.labelFont || 'Times New Roman'}', Georgia, serif`);
+                // Baskerville and Hoefler Text ship with macOS and stand in closely for the
+                // Google-hosted faces, so a blocked font CDN still reads as a period map.
+                labelText.setAttribute('font-family', `'${PALETTE.labelFont || 'Times New Roman'}', Baskerville, 'Hoefler Text', Georgia, serif`);
                 labelText.setAttribute('letter-spacing', (fontSize * 0.06).toFixed(1));
 
                 // The name must CONTRAST its nation's colour: a dark realm (navy
@@ -12571,7 +12958,24 @@
         t ^= t >>> 15; t = Math.imul(t, 2246822507); t ^= t >>> 13;
         return ((t >>> 0) % 100000) / 100000;
     }
+    // 🧭 The graticule: a plain 80-unit grid of hairlines across the whole
+    // chart, laid once as SVG so it is drawn with the map rather than painted
+    // behind it (see the #panzoom-target note in the stylesheet).
+    function buildGraticule() {
+        const layer = document.getElementById('graticule-layer');
+        const svg = document.getElementById('map-svg');
+        if (!layer || !svg) return;
+        const vb = svg.viewBox && svg.viewBox.baseVal;
+        const X = (vb && vb.width) ? vb.x : 0, Y = (vb && vb.width) ? vb.y : 0;
+        const W = (vb && vb.width) || 1710, H = (vb && vb.height) || 1212;
+        const STEP = 80;
+        let out = '';
+        for (let x = Math.ceil(X / STEP) * STEP; x < X + W; x += STEP) out += `<line x1="${x}" y1="${Y}" x2="${x}" y2="${Y + H}"/>`;
+        for (let y = Math.ceil(Y / STEP) * STEP; y < Y + H; y += STEP) out += `<line x1="${X}" y1="${y}" x2="${X + W}" y2="${y}"/>`;
+        layer.innerHTML = out;
+    }
     function buildOceanTexture() {
+        buildGraticule();
         const layer = document.getElementById('ocean-layer');
         if (!layer) return;
         layer.innerHTML = '';
@@ -14196,11 +14600,11 @@
                     addSeaDecor(theaterName);
 
                     panzoomTarget.style.width = `${bbox.width}px`; panzoomTarget.style.height = `${bbox.height}px`;
-                    pzEngine = Panzoom(panzoomTarget, { maxScale: 10, contain: 'outside', cursor: 'default', step: 0.1 });
+                    pzEngine = Panzoom(panzoomTarget, { maxScale: 10, contain: 'outside', cursor: 'default', step: 0.1, disableZoom: true });
                     const enforceBoundaryLocks = () => {
                         const strictMinScale = Math.max(viewport.clientWidth / bbox.width, viewport.clientHeight / bbox.height);
                         pzEngine.setOptions({ minScale: strictMinScale });
-                        if (pzEngine.getScale() < strictMinScale) pzEngine.zoom(strictMinScale, { animate: false });
+                        if (pzEngine.getScale() < strictMinScale) pzEngine.zoom(strictMinScale, { animate: false, force: true });
                     };
                     enforceBoundaryLocks(); window.addEventListener('resize', enforceBoundaryLocks);
                     // Nothing is suspended during zoom any more — the one filter
@@ -14231,16 +14635,19 @@
                     // trackpad's hundred-plus events a second from a stutter into
                     // one continuous movement. A fast flick and a slow scroll cover
                     // the same ground; only the target differs.
+                    // ZOOM IS RETIRED. Nobody used it, and every scale the camera
+                    // passed through re-rasterised a continent of filters: flashes
+                    // in Chrome, a near-freeze in the desktop app. The chart stays
+                    // at the scale that fills the window. The wheel PANS instead —
+                    // two fingers on a trackpad slide the map, as they would a page.
                     viewport.addEventListener('wheel', (e) => {
                         e.preventDefault();
-                        // Normalise the delta: mice, trackpads and operating systems
-                        // report wildly different magnitudes, and some report lines
-                        // or pages rather than pixels.
-                        let d = e.deltaY;
-                        if (e.deltaMode === 1) d *= 16;            // line units → ~pixels
-                        else if (e.deltaMode === 2) d *= 400;      // page units → ~pixels
-                        const norm = Math.sign(d) * Math.min(1.6, Math.abs(d) / 100);
-                        camZoomBy(norm, { clientX: e.clientX, clientY: e.clientY });
+                        if (!pzEngine || cam.panLocked) return;
+                        let dx = e.deltaX, dy = e.deltaY;
+                        if (e.deltaMode === 1) { dx *= 16; dy *= 16; }
+                        else if (e.deltaMode === 2) { dx *= 400; dy *= 400; }
+                        const scale = pzEngine.getScale() || 1;
+                        pzEngine.pan(-dx / scale, -dy / scale, { relative: true, animate: false });
                     }, { passive: false });
                     // The camera calls this as the glide runs — only the deep-zoom
                     // safety needs to hear about it now.
@@ -14392,7 +14799,7 @@
             if (successionTick >= totalNationCount * 2) {
                 const spain = Object.keys(nationCapitals).find(f => isSpainFaction(f) && !eliminatedNations.has(f) && !vassalOf[f] && !isRebelFaction(f));
                 if (spain && ownedProvinceIdsOf(spain).filter(rid => !tinyProvinces.has(rid)).length >= 6) {
-                    broadcastNationalEvent({ faction: spain, title: '💀 THE KING IS DEAD', choiceLabel: 'The Spanish Succession begins', mods: [], successionBegin: true });
+                    broadcastNationalEvent({ faction: spain, title: 'THE KING IS DEAD', choiceLabel: 'The Spanish Succession begins', mods: [], successionBegin: true });
                 } else {
                     successionDone = true; // no Spain worth a war this game — the arc stays shut
                 }
