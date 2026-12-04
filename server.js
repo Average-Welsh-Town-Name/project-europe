@@ -78,19 +78,43 @@ try { nationStats = JSON.parse(fs.readFileSync(NATION_STATS_PATH, 'utf8')) || {}
 function saveNationStats() {
     try { fs.writeFileSync(NATION_STATS_PATH, JSON.stringify(nationStats, null, 1)); } catch (e) { console.error('nation stats save failed', e.message); }
 }
-function recordNationResult(winnerNation, winnerAI, nations) {
+// ⚖️ Records are kept PER CHART: a Mongol Horde win in Asia says nothing
+// about the Horde in Europe. Europe's records keep their plain names (every
+// record before the Asian chart existed is a European one); other theaters
+// prefix theirs — "Asia::Qing Dynasty" — and the lobby shows only the chart
+// it is about to play.
+function nationRecordKey(theater, name) {
+    return (!theater || theater === 'Europe') ? name : `${theater}::${name}`;
+}
+// 🎭 The personality trial: a seat may carry a letter (A–D); the ledger keeps
+// games and wins per nation AND per letter, so the lobby can draw its pie.
+const PERSONALITY_LETTERS = ['A', 'B', 'C', 'D'];
+function recordNationResult(winnerNation, winnerAI, nations, theater) {
     nations.forEach(n => {
-        const s = nationStats[n.name] = nationStats[n.name] || { games: 0, wins: 0, aiWins: 0 };
+        const key = nationRecordKey(theater, n.name);
+        const s = nationStats[key] = nationStats[key] || { games: 0, wins: 0, aiWins: 0 };
         s.games++;
-        if (winnerNation && n.name === winnerNation) { s.wins++; if (winnerAI) s.aiWins++; }
+        const won = !!(winnerNation && n.name === winnerNation);
+        if (won) { s.wins++; if (winnerAI) s.aiWins++; }
+        if (n.pers) {
+            s.pers = s.pers || {};
+            const q = s.pers[n.pers] = s.pers[n.pers] || { g: 0, w: 0 };
+            q.g++; if (won) q.w++;
+        }
     });
     saveNationStats();
     if (!globalLbEnabled()) return;
     nations.forEach(n => {
-        redisCmd(['HINCRBY', 'hegemony:nation:games', n.name, '1']).catch(e => console.error('balance ledger write failed:', e.message));
-        if (winnerNation && n.name === winnerNation) {
-            redisCmd(['HINCRBY', 'hegemony:nation:wins', n.name, '1']).catch(() => {});
-            if (winnerAI) redisCmd(['HINCRBY', 'hegemony:nation:aiwins', n.name, '1']).catch(() => {});
+        const key = nationRecordKey(theater, n.name);
+        const won = !!(winnerNation && n.name === winnerNation);
+        redisCmd(['HINCRBY', 'hegemony:nation:games', key, '1']).catch(e => console.error('balance ledger write failed:', e.message));
+        if (won) {
+            redisCmd(['HINCRBY', 'hegemony:nation:wins', key, '1']).catch(() => {});
+            if (winnerAI) redisCmd(['HINCRBY', 'hegemony:nation:aiwins', key, '1']).catch(() => {});
+        }
+        if (n.pers) {
+            redisCmd(['HINCRBY', 'hegemony:nation:pgames', key + '::' + n.pers, '1']).catch(() => {});
+            if (won) redisCmd(['HINCRBY', 'hegemony:nation:pwins', key + '::' + n.pers, '1']).catch(() => {});
         }
     });
 }
@@ -106,6 +130,18 @@ async function fetchGlobalNations() {
         for (let i = 0; i < games.length; i += 2) { (out[games[i]] = out[games[i]] || { games: 0, wins: 0, aiWins: 0 }).games = parseInt(games[i + 1], 10) || 0; }
         for (let i = 0; i < wins.length; i += 2) { (out[wins[i]] = out[wins[i]] || { games: 0, wins: 0, aiWins: 0 }).wins = parseInt(wins[i + 1], 10) || 0; }
         for (let i = 0; i < aiw.length; i += 2) { (out[aiw[i]] = out[aiw[i]] || { games: 0, wins: 0, aiWins: 0 }).aiWins = parseInt(aiw[i + 1], 10) || 0; }
+        // 🎭 per-letter records: "Theater::Nation::A"
+        const pg = await redisCmd(['HGETALL', 'hegemony:nation:pgames']) || [];
+        const pw = await redisCmd(['HGETALL', 'hegemony:nation:pwins']) || [];
+        const fold = (arr, field) => { for (let i = 0; i < arr.length; i += 2) {
+            const k = String(arr[i]); const cut = k.lastIndexOf('::'); if (cut < 0) continue;
+            const key = k.slice(0, cut), L = k.slice(cut + 2);
+            if (!PERSONALITY_LETTERS.includes(L)) continue;
+            const s = out[key] = out[key] || { games: 0, wins: 0, aiWins: 0 };
+            s.pers = s.pers || {}; const q = s.pers[L] = s.pers[L] || { g: 0, w: 0 };
+            q[field] = parseInt(arr[i + 1], 10) || 0;
+        } };
+        fold(pg, 'g'); fold(pw, 'w');
         globalNationCache = { at: Date.now(), data: out };
         return out;
     } catch (e) {
@@ -113,6 +149,59 @@ async function fetchGlobalNations() {
         return null;
     }
 }
+
+// ⚖️ CLEAN SLATES: a chart whose game has changed enough that its old balance
+// records mean nothing gets a date here. The first time a server sees a new
+// date, that chart's records are wiped — once — on the local file AND on the
+// shared store, and the date is remembered so it never happens twice.
+const LEDGER_RESETS = { 'Asia': '2026-11-15j' };   // change the date to wipe a chart's records again
+const LEDGER_RESETS_PATH = path.join(DATA_DIR, 'ledger_resets.json');
+// A chart's records: Europe's are the plain names, every other chart's are "Theater::Name"
+const ledgerKeyOf = theater => k => theater === 'Europe' ? String(k).indexOf('::') === -1 : String(k).startsWith(theater + '::');
+function wipeLocalLedger(theater) {
+    const mine = ledgerKeyOf(theater);
+    Object.keys(nationStats).forEach(k => { if (mine(k)) delete nationStats[k]; });
+    saveNationStats();
+}
+async function wipeGlobalLedger(theater, stamp) {
+    if (!globalLbEnabled()) return;
+    const mine = ledgerKeyOf(theater);
+    for (const hash of ['hegemony:nation:games', 'hegemony:nation:wins', 'hegemony:nation:aiwins', 'hegemony:nation:pgames', 'hegemony:nation:pwins']) {
+        const keys = (await redisCmd(['HKEYS', hash])) || [];
+        const doomed = keys.filter(mine);
+        for (let i = 0; i < doomed.length; i += 50) await redisCmd(['HDEL', hash].concat(doomed.slice(i, i + 50)));
+    }
+    if (stamp) await redisCmd(['SET', 'hegemony:nation:reset:' + theater, stamp]);
+    globalNationCache = { at: 0, data: null };
+}
+function applyLedgerResets() {
+    let done = {};
+    try { done = JSON.parse(fs.readFileSync(LEDGER_RESETS_PATH, 'utf8')) || {}; } catch (e) {}
+    let changed = false;
+    for (const theater in LEDGER_RESETS) {
+        if (done[theater] === LEDGER_RESETS[theater]) continue;
+        wipeLocalLedger(theater);
+        done[theater] = LEDGER_RESETS[theater];
+        changed = true;
+        console.log(`⚖️ The ${theater} balance ledger starts afresh (${LEDGER_RESETS[theater]})`);
+    }
+    if (changed) {
+        try { fs.writeFileSync(LEDGER_RESETS_PATH, JSON.stringify(done, null, 1)); } catch (e) {}
+    }
+}
+async function applyGlobalLedgerResets() {
+    if (!globalLbEnabled()) return;
+    for (const theater in LEDGER_RESETS) {
+        try {
+            const marker = 'hegemony:nation:reset:' + theater;
+            if (await redisCmd(['GET', marker]) === LEDGER_RESETS[theater]) continue;
+            await wipeGlobalLedger(theater, LEDGER_RESETS[theater]);
+            console.log(`⚖️ The shared ${theater} balance ledger starts afresh (${LEDGER_RESETS[theater]})`);
+        } catch (e) { console.error('ledger reset failed:', e.message); }
+    }
+}
+applyLedgerResets();
+applyGlobalLedgerResets();
 
 let globalBoardCache = { at: 0, data: null };
 async function fetchGlobalBoard() {
@@ -304,7 +393,7 @@ app.get('/telemetry', async (req, res) => {
 const PUBLIC_DIRS = ['art', 'maps', 'sound', 'vendor'];
 const PUBLIC_FILES = new Set([
     'index.html', 'panzoom.min.js', 'favicon.ico', 'robots.txt',
-    'neighbor_list.json', 'neighbor_list_latinamerica.json', 'neighbor_list_southamerica.json'
+    'neighbor_list.json', 'neighbor_list_latinamerica.json', 'neighbor_list_southamerica.json', 'neighbor_list_asia.json'
 ]);
 const SERVABLE_EXT = new Set(['.html', '.js', '.css', '.json', '.svg', '.png', '.jpg', '.jpeg',
     '.gif', '.webp', '.ico', '.txt', '.mp3', '.wav', '.ogg', '.m4a', '.woff', '.woff2', '.ttf']);
@@ -495,6 +584,7 @@ io.on('connection', (socket) => {
             theater: "Europe",
             diplomacy: "alliances",
             hordeEnabled: false,
+            papalEnabled: false,
             players: [{ id: socket.id, name: cleanName(playerName, 'Host'), isHost: true, isAI: false, nation: null, ready: false, token: token, away: false }],
             socketToSeat: { [socket.id]: socket.id },
             inGame: false,
@@ -582,6 +672,7 @@ io.on('connection', (socket) => {
             socket.emit('theaterShifted', { theater: room.theater, players: publicRoster(room) });
             socket.emit('diplomacyShifted', { diplomacy: room.diplomacy || 'alliances' });
             socket.emit('hordeShifted', { enabled: !!room.hordeEnabled });
+            socket.emit('papalShifted', { enabled: !!room.papalEnabled });
             socket.emit('difficultyShifted', { difficulty: room.difficulty || 1 });
             tally('room_joined');
         } else {
@@ -667,10 +758,23 @@ io.on('connection', (socket) => {
         console.log(`Seat reclaimed in ${roomCode}: ${seat.name}`);
     });
 
+    // 👑 ONE CROWN PER CAPITAL. Two nations seated at the same city (the
+    // Ottomans and Türkiye at Ankara, say) would open on top of each other.
+    // Whoever took the seat first keeps it: a later AI is refused, and a
+    // human choosing an AI's capital dismisses that AI from the table.
+    const seatHolder = (room, capital, except) => (capital && capital !== 'None')
+        ? room.players.find(p => p !== except && p.nation && p.nation.capital === capital) || null
+        : null;
+
     socket.on('addAI', ({ nation }) => {
         for (const roomCode in rooms) {
             const room = rooms[roomCode];
             if (isHostSocket(room, socket.id)) {
+                const holder = nation && seatHolder(room, nation.capital, null);
+                if (holder) {
+                    socket.emit('errorMsg', `${nation.capital} is already the seat of ${holder.nation.name} — only the first nation at a capital counts.`);
+                    break;
+                }
                 const aiPlayer = {
                     id: 'ai_' + Math.random().toString(36).substr(2, 9),
                     name: '🤖 ' + nation.name,
@@ -718,6 +822,23 @@ io.on('connection', (socket) => {
                         break;
                     }
                 }
+                // The capital, too, is held by one crown. A human taking an AI's
+                // seat sends that AI away; a seat another human holds is refused.
+                if (nationName) {
+                    const holder = seatHolder(room, capital, player);
+                    if (holder && !holder.isAI) {
+                        socket.emit('errorMsg', `${capital} is already the seat of ${holder.nation.name} (${holder.name}) — choose another capital.`);
+                        socket.emit('roomUpdated', { players: publicRoster(room) });
+                        break;
+                    }
+                    if (holder && holder.isAI) {
+                        room.players = room.players.filter(p => p !== holder);
+                        if (!room.players.some(p => p.id === room.currentTurnId)) {
+                            room.currentTurnId = room.players.length ? room.players[0].id : null;
+                        }
+                        io.to(roomCode).emit('errorMsg', `🤖 ${holder.nation.name} leaves the table — ${capital} is now the seat of ${cleanName(nationName, 'Nation')}.`);
+                    }
+                }
                 // A null nationName clears the pick — the player becomes a spectator
                 player.nation = nationName ? { name: cleanName(nationName, 'Nation'), color: color, flag: flag, capital: capital } : null;
                 player.ready = false; // a changed pick must be re-confirmed
@@ -748,6 +869,16 @@ io.on('connection', (socket) => {
             if (isHostSocket(rooms[roomCode], socket.id)) {
                 rooms[roomCode].hordeEnabled = !!enabled;
                 io.to(roomCode).emit('hordeShifted', { enabled: !!enabled });
+                break;
+            }
+        }
+    });
+    // ✝️ …and the Papal States, the same way
+    socket.on('updatePapal', (enabled) => {
+        for (const roomCode in rooms) {
+            if (isHostSocket(rooms[roomCode], socket.id)) {
+                rooms[roomCode].papalEnabled = !!enabled;
+                io.to(roomCode).emit('papalShifted', { enabled: !!enabled });
                 break;
             }
         }
@@ -804,6 +935,19 @@ io.on('connection', (socket) => {
         socket.emit('nationStats', gn || nationStats);
     });
 
+    // 🧹 The Balance of Powers wiped from the lobby: one chart's records, local file and shared store alike
+    socket.on('resetLedger', async ({ theater } = {}) => {
+        const t = (theater === 'Asia' || theater === 'Europe') ? theater : null;
+        if (!t) return;
+        try {
+            wipeLocalLedger(t);
+            await wipeGlobalLedger(t, 'manual-' + new Date().toISOString());
+            console.log(`🧹 The ${t} balance ledger was wiped from the lobby`);
+        } catch (e) { console.error('ledger wipe failed:', e.message); }
+        const gn = await fetchGlobalNations();
+        io.emit('nationStats', gn || nationStats);   // every open lobby sees the clean slate
+    });
+
     // 🏆 The host reports the game's result ONCE — wins and losses go to the ledger
     socket.on('gameResult', (data) => {
         for (const roomCode in rooms) {
@@ -823,8 +967,8 @@ io.on('connection', (socket) => {
             // ⚖️ every seated nation gets a game on its record; the winner a win
             const seats = (data && Array.isArray(data.nations) ? data.nations : [])
                 .filter(x => x && typeof x.name === 'string' && x.name).slice(0, 60)
-                .map(x => ({ name: x.name.slice(0, 60), ai: !!x.ai }));
-            if (seats.length) recordNationResult(data && data.winnerNation, !!(data && data.winnerAI), seats);
+                .map(x => ({ name: x.name.slice(0, 60), ai: !!x.ai, pers: PERSONALITY_LETTERS.includes(x.pers) ? x.pers : undefined }));
+            if (seats.length) recordNationResult(data && data.winnerNation, !!(data && data.winnerAI), seats, room.theater);
             io.to(roomCode).emit('leaderboard', leaderboard);
             io.to(roomCode).emit('nationStats', nationStats);
             // once the shared store has digested the result, everyone sees the true all-time boards
@@ -840,7 +984,7 @@ io.on('connection', (socket) => {
         }
     });
 
-    socket.on('startGame', () => {
+    socket.on('startGame', (opts) => {
         for (const roomCode in rooms) {
             const room = rooms[roomCode];
             if (isHostSocket(room, socket.id) && !room.starting) {
@@ -875,7 +1019,7 @@ io.on('connection', (socket) => {
                 room.resultRecorded = false;
                 // A room with other humans gets the full ceremony; a solo host, a short one
                 const others = humans.filter(p => p.id !== room.hostId).length;
-                const seconds = others > 0 ? 10 : 3;
+                const seconds = others > 0 ? 10 : (opts && opts.quick ? 0 : 3);   // ⚡ the simulation loop asks for no ceremony
                 io.to(roomCode).emit('countdownStart', { seconds: seconds, theater: room.theater });
                 room.startTimer = setTimeout(() => {
                     room.starting = false;

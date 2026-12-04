@@ -10,6 +10,7 @@ sound/*.wav
 global_leaderboard.json
 leaderboard.json
 nation_stats.json
+ledger_resets.json
 
 # 📊 the field report's local fallback — counters, but the server's to keep
 telemetry.json
@@ -21,3 +22,9 @@ art/*.png
 app/node_modules/
 app/build/
 app/dist/
+
+# the three cut pennants ship as PNGs — the cloth needs its transparency
+!art/*banner.png
+
+Claude outputs/
+server 2.js
