@@ -713,6 +713,66 @@
             font-family: 'Times New Roman', Georgia, serif; font-size: 17px; font-weight: bold; color: #5a4f36; }
         #panel-reopen-tab:hover { background: #f3eeda; padding-left: 16px; }
         #panel-reopen-tab.show { display: block; }
+
+        /* ==========================================================================
+           🎨 STYLE PRESETS — the lobby's Style picker. NORMAL is the game as it has
+           always looked (nothing below applies to it). MEDIEVAL sets the whole
+           interface in manuscript faces (Cinzel capitals over IM Fell English);
+           VICTORIAN in nineteenth-century print (Playfair Display SC over Old
+           Standard TT, with an Abril Fatface poster title). The faces are OFL
+           fonts shipped in vendor/fonts, so the presets work offline. The chart's
+           own lettering (SVG) is left alone; it has the Palette's typeface.
+           ========================================================================== */
+        @font-face { font-family: 'Cinzel'; font-style: normal; font-weight: 400; font-display: swap; src: url('vendor/fonts/cinzel/cinzel-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+        @font-face { font-family: 'Cinzel'; font-style: normal; font-weight: 400; font-display: swap; src: url('vendor/fonts/cinzel/cinzel-latin-ext-400-normal.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+        @font-face { font-family: 'Cinzel'; font-style: normal; font-weight: 700; font-display: swap; src: url('vendor/fonts/cinzel/cinzel-latin-700-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+        @font-face { font-family: 'Cinzel'; font-style: normal; font-weight: 700; font-display: swap; src: url('vendor/fonts/cinzel/cinzel-latin-ext-700-normal.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+        @font-face { font-family: 'Cinzel Decorative'; font-style: normal; font-weight: 700; font-display: swap; src: url('vendor/fonts/cinzel-decorative/cinzel-decorative-latin-700-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+        @font-face { font-family: 'Cinzel Decorative'; font-style: normal; font-weight: 700; font-display: swap; src: url('vendor/fonts/cinzel-decorative/cinzel-decorative-latin-ext-700-normal.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+        @font-face { font-family: 'IM Fell English'; font-style: normal; font-weight: 400; font-display: swap; src: url('vendor/fonts/im-fell-english/im-fell-english-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+        @font-face { font-family: 'IM Fell English'; font-style: italic; font-weight: 400; font-display: swap; src: url('vendor/fonts/im-fell-english/im-fell-english-latin-400-italic.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+        @font-face { font-family: 'Playfair Display SC'; font-style: normal; font-weight: 400; font-display: swap; src: url('vendor/fonts/playfair-display-sc/playfair-display-sc-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+        @font-face { font-family: 'Playfair Display SC'; font-style: normal; font-weight: 400; font-display: swap; src: url('vendor/fonts/playfair-display-sc/playfair-display-sc-latin-ext-400-normal.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+        @font-face { font-family: 'Playfair Display SC'; font-style: normal; font-weight: 700; font-display: swap; src: url('vendor/fonts/playfair-display-sc/playfair-display-sc-latin-700-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+        @font-face { font-family: 'Playfair Display SC'; font-style: normal; font-weight: 700; font-display: swap; src: url('vendor/fonts/playfair-display-sc/playfair-display-sc-latin-ext-700-normal.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+        @font-face { font-family: 'Old Standard TT'; font-style: normal; font-weight: 400; font-display: swap; src: url('vendor/fonts/old-standard-tt/old-standard-tt-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+        @font-face { font-family: 'Old Standard TT'; font-style: normal; font-weight: 400; font-display: swap; src: url('vendor/fonts/old-standard-tt/old-standard-tt-latin-ext-400-normal.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+        @font-face { font-family: 'Old Standard TT'; font-style: italic; font-weight: 400; font-display: swap; src: url('vendor/fonts/old-standard-tt/old-standard-tt-latin-400-italic.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+        @font-face { font-family: 'Old Standard TT'; font-style: italic; font-weight: 400; font-display: swap; src: url('vendor/fonts/old-standard-tt/old-standard-tt-latin-ext-400-italic.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+        @font-face { font-family: 'Old Standard TT'; font-style: normal; font-weight: 700; font-display: swap; src: url('vendor/fonts/old-standard-tt/old-standard-tt-latin-700-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+        @font-face { font-family: 'Old Standard TT'; font-style: normal; font-weight: 700; font-display: swap; src: url('vendor/fonts/old-standard-tt/old-standard-tt-latin-ext-700-normal.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+        @font-face { font-family: 'Abril Fatface'; font-style: normal; font-weight: 400; font-display: swap; src: url('vendor/fonts/abril-fatface/abril-fatface-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+        @font-face { font-family: 'Abril Fatface'; font-style: normal; font-weight: 400; font-display: swap; src: url('vendor/fonts/abril-fatface/abril-fatface-latin-ext-400-normal.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+        body.style-medieval  { --style-body: 'IM Fell English', Georgia, serif; --style-display: 'Cinzel', Georgia, serif; --style-hero: 'Cinzel Decorative', 'Cinzel', Georgia, serif; }
+        body.style-victorian { --style-body: 'Old Standard TT', Georgia, serif; --style-display: 'Playfair Display SC', Georgia, serif; --style-hero: 'Abril Fatface', 'Playfair Display SC', Georgia, serif; }
+        body.ui-styled :where(*:not(svg, svg *, .style-opt, #build-stamp, .do-url, .diff-example)) { font-family: var(--style-body) !important; }   /* :where — no weight, so the display faces below win */
+        body.ui-styled :is(button, h1, h2, h3, h4, .crest-name, .ctx-title, .dsr-section, .ev-title, .fancy-btn, .field-label, .gc-title,
+            .lobby-title-bar, .preset-btn, .side-panel-header, .pr-lbl, .fl-title, .pl-sec, .hg-title, #turn-counter, #congress-title,
+            #divided-title, .diff-name, .hero-sub):not(.style-opt, .nation-grid *, .tsel, .tsel *),
+        body.ui-styled :is(button, h1, h2, h3, h4, .crest-name, .ctx-title, .dsr-section, .ev-title, .fancy-btn, .field-label, .gc-title,
+            .lobby-title-bar, .preset-btn, .side-panel-header, .pr-lbl, .fl-title, .pl-sec, .hg-title, #turn-counter, #congress-title,
+            #divided-title, .diff-name, .hero-sub):not(.style-opt, .nation-grid *, .tsel, .tsel *) *:not(svg):not(svg *) { font-family: var(--style-display) !important; }
+        /* the nation roster and the dropdowns read in the body face: long names need the narrower letters */
+        /* the roster's wider letters take their room from the signatories list, so the Ready column stays on the table */
+        body.ui-styled #lobby-tab-select > div:nth-child(2) { min-width: 170px !important; }
+        body.ui-styled .nation-grid button { font-size: 13px !important; }
+        body.ui-styled .tab-btn, body.ui-styled #lobby-tab-select .tab-content ~ * { letter-spacing: 0.02em; }
+        body.ui-styled .hero-title { font-family: var(--style-hero) !important; }
+        /* taller capitals: keep every button the height the layout was drawn for */
+        body.ui-styled button:not(.style-opt) { line-height: 1.12 !important; }
+        /* the wider capitals of both presets need a little less air between letters */
+        body.ui-styled :is(button, .side-panel-header, .field-label, .lobby-title-bar):not(.style-opt, .nation-grid *, .tsel, .tsel *) { letter-spacing: 0.06em !important; }
+        /* the picker: each choice is set in its own face, so you see what you pick */
+        #style-picker { margin-top: 18px; padding-top: 12px; border-top: 1px dashed #dcd1b4; }
+        #style-picker .sp-label { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #a08a5c; font-weight: bold; margin-bottom: 8px; }
+        #style-picker .sp-opts { display: flex; gap: 8px; }
+        .style-opt { flex: 1; width: auto !important; margin: 0 !important; padding: 9px 6px !important; background: #faf8f2 !important; color: #3a2f1f !important;
+            border: 1px solid #dcd1b4 !important; border-radius: 4px; cursor: pointer; font-size: 15px !important; box-shadow: none !important; }
+        .style-opt:hover { background: #f3eeda !important; }
+        .style-opt.active { background: #3a2f1f !important; color: #fdf5e6 !important; border-color: #3a2f1f !important; }
+        .style-opt.so-normal { font-family: 'Times New Roman', Georgia, serif !important; }
+        .style-opt.so-medieval { font-family: 'Cinzel', Georgia, serif !important; font-weight: 700; }
+        .style-opt.so-victorian { font-family: 'Playfair Display SC', Georgia, serif !important; font-weight: 700; }
         /* 🚪 the way out: a small parchment tab in the top-left corner of the chart. Where the
            command panel holds that corner (Europe), it sits just past the panel's edge */
         #btn-game-menu { position: absolute; top: 25px; left: 25px; z-index: 9; width: auto !important; margin: 0;
@@ -1684,6 +1744,15 @@
                         <button onclick="chooseSpectator()" style="padding: 8px 14px; font-size: 14px; background-color: #5d6d7e; color: #fdf5e6; border: none; border-radius: 3px; cursor: pointer; width: auto;">👁 Spectate</button>
                     </div>
                     <div id="ready-hint" style="margin-top: 6px; font-size: 13px; color: #7f8c8d; font-style: italic;">Pick your nation and capital, then press Ready.</div>
+                    <!-- 🎨 the look of the whole game, for this player only -->
+                    <div id="style-picker">
+                        <div class="sp-label">Style</div>
+                        <div class="sp-opts">
+                            <button class="style-opt so-normal" data-style="normal" onclick="setUiStyle('normal')">Normal</button>
+                            <button class="style-opt so-medieval" data-style="medieval" onclick="setUiStyle('medieval')">Medieval</button>
+                            <button class="style-opt so-victorian" data-style="victorian" onclick="setUiStyle('victorian')">Victorian</button>
+                        </div>
+                    </div>
                 </div>
 
                 <div id="preset-controls" class="hidden">
@@ -2225,7 +2294,7 @@
     // screen and in /battles, so "which version is this player actually
     // running?" is a glance, never a guess. Half of every unreproducible bug
     // report is a stale client; this retires that half.
-    const GAME_BUILD = '2026-11-27a';
+    const GAME_BUILD = '2026-12-17b';
     try {
         console.log('[build]', GAME_BUILD);
         document.addEventListener('DOMContentLoaded', () => {
@@ -3234,6 +3303,25 @@
     let myNationPayload = null;
 
     // 🎖️ One line to summon any armory icon into a template string
+    // 🎨 STYLE PRESETS — cosmetic, and this player's own: Normal until you
+    // pick another, then remembered on this computer.
+    const UI_STYLES = ['normal', 'medieval', 'victorian'];
+    const UI_STYLE_KEY = 'hegemony_style';
+    function setUiStyle(style, quiet) {
+        if (!UI_STYLES.includes(style)) style = 'normal';
+        UI_STYLES.forEach(x => document.body.classList.remove('style-' + x));
+        document.body.classList.toggle('ui-styled', style !== 'normal');
+        if (style !== 'normal') document.body.classList.add('style-' + style);
+        document.querySelectorAll('.style-opt').forEach(b => b.classList.toggle('active', b.dataset.style === style));
+        try { localStorage.setItem(UI_STYLE_KEY, style); } catch (e) {}
+        if (!quiet && typeof playSfx === 'function') playSfx('sound/UIclick.wav', 0.6);
+    }
+    function currentUiStyle() { return UI_STYLES.find(x => document.body.classList.contains('style-' + x)) || 'normal'; }
+    document.addEventListener('DOMContentLoaded', () => {
+        let saved = 'normal';
+        try { saved = localStorage.getItem(UI_STYLE_KEY) || 'normal'; } catch (e) {}
+        setUiStyle(saved, true);
+    });
     function gicon(name) { return '<svg class="gi"><use href="#gi-' + name + '"/></svg>'; }
 
     // ==========================================================================
@@ -3797,6 +3885,8 @@
         const body = document.getElementById('nationstats-body');
         if (body) body.innerHTML = '<em style="color:#7f8c8d;">The slate is wiped — the nations await their historians.</em>';
     }
+    // Crowns a lobby toggle can seat that are not in the chart's preset lists
+    const THEATER_SPECIAL_SEATS = { 'Europe': ['Mongol Horde', 'The Papal States'] };
     function renderNationStats() {
         const body = document.getElementById('nationstats-body');
         if (!body) return;
@@ -3816,6 +3906,7 @@
         // kept apart, and rebel banners that took over a seat ("The Cavaliers")
         const roster = new Set();
         Object.values(theaterPresets[theater] || {}).forEach(list => { if (Array.isArray(list)) list.forEach(x => { [x.name, x.name1, x.name2].filter(Boolean).forEach(n => roster.add(canonNationName(n))); }); });
+        (THEATER_SPECIAL_SEATS[theater] || []).forEach(n => roster.add(canonNationName(n)));   // the lobby's special crowns (the Horde, the Papacy) sit at this table too
         Object.keys(nationStatsData).forEach(key => {
             if (prefix ? key.indexOf(prefix) !== 0 : key.indexOf('::') !== -1) return;
             const n = prefix ? key.slice(prefix.length) : key;
@@ -5500,7 +5591,7 @@
         'Holy Roman Empire': ['Imperium Romanum'],
         'Germany': ['Grand German Confederation'],   // a united Germany binds ALL the German lands...
         'Grand German Confederation': ['Imperium Romanum'],
-        'Hispania': ['Imperium Romanum']        // ...and a united Hispania may reach for Rome itself
+        'Hispania': []                          // ...a united Hispania is the crown of Iberia, not of Rome
     };
     const FORMABLE_REQUIREMENTS = {
         'Imperium Romanum': ["region-129","region-114","region-98","region-106","region-143","region-447","region-438","region-90","region-84","region-75","region-422","region-423","region-130","region-100","region-86","region-76","region-426","region-97","region-80","region-95","region-432","region-444","region-445","region-127","region-147","region-465","region-533","region-522","region-518","region-425","region-517","region-424","region-111","region-121","region-102","region-108","region-87","region-110","region-134","region-105","region-139","region-469","region-144","region-441","region-439","region-92","region-442","region-440","region-120","region-464","region-148","region-154","region-140","region-136","region-150","region-141","region-145","region-142","region-137","region-131","region-126","region-155","region-164","region-82","region-65","region-93","region-63","region-62","region-55","region-51","region-12","region-53","region-15","region-89","region-23","region-22","region-24","region-133","region-289","region-288","region-158","region-109","region-287","region-286","region-27","region-419","region-156","region-73","region-50","region-370","region-85","region-91","region-77","region-94","region-443","region-123","region-333","region-25","region-331","region-20","region-128","region-146","region-119","region-135","region-122","region-132","region-115","region-414","region-78","region-69","region-124","region-413","region-151","region-152","region-457","region-116","region-153","region-460","region-462","region-463","region-459","region-412","region-511","region-510","region-537","region-527","region-411","region-157"],
@@ -5656,6 +5747,11 @@
         // and the Iberian Union is not Morocco's to make
         'Al-Andalus': ['Spain', 'España', 'Portugal'],
         'Hispania': ['Morocco', 'Algeria', 'Egypt', 'The Mamlūks'],
+        // 🦅 Rome is ITALY's road. Rome's old writ runs through Iberia, so Madrid
+        // sat inside the roll call and Spain could proclaim the Empire outright
+        // (or climb to it from Hispania) — and in the simulations it did, far too
+        // often. The Iberian crowns keep Hispania; Rome is for others.
+        'Imperium Romanum': ['Spain', 'España', 'Hispania'],
         'Polish-Lithuanian Commonwealth': ['Russia', 'Soviet Union'],
         // 🦅 The Confederation is the HOHENZOLLERN answer to the German question —
         // Vienna's answer was the Empire it already has. Austria may unite Germany

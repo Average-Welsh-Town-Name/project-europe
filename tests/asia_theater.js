@@ -40,7 +40,7 @@ const ok = (n, c, e = '') => {
 
     console.log('\n\x1b[1m— the Balance of Powers follows the chart —\x1b[0m');
     const ledger = await p.evaluate(async () => {
-        nationStatsData = { 'Spain': { games: 4, wins: 2, aiWins: 1 }, 'Asia::Qing Dynasty': { games: 3, wins: 1, aiWins: 0 }, 'Asia::Mongol Horde': { games: 3, wins: 2, aiWins: 2 }, 'Mongol Horde': { games: 5, wins: 5, aiWins: 5 } };
+        nationStatsData = { 'Spain': { games: 4, wins: 2, aiWins: 1 }, 'Asia::Qing Dynasty': { games: 3, wins: 1, aiWins: 0 }, 'Asia::Dzungar Horde': { games: 3, wins: 2, aiWins: 2 }, 'Asia::Mongol Horde': { games: 9, wins: 9, aiWins: 9 }, 'Mongol Horde': { games: 5, wins: 5, aiWins: 5 } };
         const read = () => ({ text: document.getElementById('nationstats-body').innerText, title: document.getElementById('nationstats-title').textContent });
         populateTheaterDashboard('Asia'); await new Promise(r => setTimeout(r, 30));
         const asia = read();
@@ -49,8 +49,8 @@ const ok = (n, c, e = '') => {
         populateTheaterDashboard('Asia'); await new Promise(r => setTimeout(r, 30));
         return { asia, europe };
     });
-    ok('Asia shows only Asian records', /Qing Dynasty/.test(ledger.asia.text) && /Mongol Horde/.test(ledger.asia.text) && !/Spain/.test(ledger.asia.text) && /Asia/.test(ledger.asia.title), JSON.stringify(ledger.asia));
-    ok('…with the Horde\'s Asian tally, not its European one', /Mongol Horde\s*3\s*2/.test(ledger.asia.text.replace(/\n/g, ' ')), ledger.asia.text.replace(/\n/g, ' | '));
+    ok('Asia shows only Asian records (the retired Asian Mongol Horde left out)', /Qing Dynasty/.test(ledger.asia.text) && /Dzungar Horde/.test(ledger.asia.text) && !/Mongol Horde/.test(ledger.asia.text) && !/Spain/.test(ledger.asia.text) && /Asia/.test(ledger.asia.title), JSON.stringify(ledger.asia));
+    ok('…with the Dzungars\' tally', /Dzungar Horde\s*3\s*2/.test(ledger.asia.text.replace(/\n/g, ' ')), ledger.asia.text.replace(/\n/g, ' | '));
     ok('Europe shows only European records', /Spain/.test(ledger.europe.text) && /Mongol Horde\s*5\s*5/.test(ledger.europe.text.replace(/\n/g, ' ')) && !/Qing/.test(ledger.europe.text) && /Europe/.test(ledger.europe.title), JSON.stringify(ledger.europe));
 
     console.log('\n\x1b[1m— the chart loads —\x1b[0m');
